@@ -185,6 +185,7 @@
       justify-content: space-between;
       margin-bottom: 12px;
       color: var(--text-on-dark);
+      gap: 8px;
     }
 
     .topbar-title {
@@ -212,7 +213,7 @@
       font-weight: 800;
       cursor: pointer;
       padding: 2px 6px;
-      font-size: 0.85rem;
+      font-size: 0.9rem;
     }
 
     .month-pill {
@@ -229,7 +230,7 @@
       background: rgba(255, 255, 255, 0.08);
       padding: 5px;
       border-radius: var(--radius-md);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       border: 1px solid var(--dark-border);
     }
 
@@ -249,6 +250,43 @@
       background: var(--surface);
       color: var(--brand);
       box-shadow: var(--shadow-sm);
+    }
+
+    /* Banner para reaproveitar mês anterior */
+    .carryover-banner {
+      display: none;
+      background: rgba(153, 246, 228, 0.14);
+      border: 1px solid rgba(153, 246, 228, 0.35);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      color: #ffffff;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .carryover-banner.visible {
+      display: flex;
+    }
+
+    .carryover-text {
+      font-size: 0.82rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
+    .btn-carryover {
+      background: #0f766e;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
     }
 
     /* ================= PAINEL DE SALDO ================= */
@@ -375,6 +413,7 @@
       align-items: center;
       margin-bottom: 12px;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .btn-ghost {
@@ -748,7 +787,6 @@
       transition: width 0.3s ease;
     }
 
-    /* Caixa Gasolina */
     .fuel-card {
       background: linear-gradient(180deg, var(--car-bg) 0%, #ffffff 100%);
       border: 1.5px solid var(--car-border);
@@ -777,7 +815,6 @@
       font-weight: 700;
     }
 
-    /* Controle Troca de Óleo */
     .oil-card {
       background: var(--surface);
       border-radius: var(--radius-lg);
@@ -830,7 +867,7 @@
       border-radius: 8px;
     }
 
-    /* Lista de Compras em Botões */
+    /* Lista de Compras: Botão inteiro clicável para excluir */
     .shopping-chips-wrap {
       display: flex;
       flex-wrap: wrap;
@@ -844,12 +881,18 @@
       background: var(--out-bg);
       border: 1.5px solid var(--out-border);
       color: var(--text);
-      padding: 10px 12px;
+      padding: 11px 14px;
       border-radius: var(--radius-md);
-      font-size: 0.88rem;
+      font-size: 0.9rem;
       font-weight: 800;
       cursor: pointer;
       box-shadow: var(--shadow-sm);
+      transition: transform 0.1s ease, background 0.12s ease;
+    }
+
+    .shop-chip-btn:active {
+      transform: scale(0.96);
+      background: #fee2e2;
     }
 
     .shop-chip-btn.auto-item {
@@ -857,17 +900,13 @@
       border-color: #fecaca;
     }
 
-    .chip-del {
-      background: rgba(15, 23, 42, 0.08);
-      color: var(--text);
-      width: 22px;
-      height: 22px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.75rem;
-      font-weight: 900;
+    .chip-tag-done {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.75);
+      padding: 2px 6px;
+      border-radius: 6px;
     }
 
     .empty-msg {
@@ -914,6 +953,16 @@
       <button type="button" class="nav-tab active" data-tab="fluxo">Entradas & Contas</button>
       <button type="button" class="nav-tab" data-tab="cofrinho">🐷 Cofrinho</button>
       <button type="button" class="nav-tab" data-tab="suprimentos">🛒 Casa & Carro</button>
+    </div>
+
+    <!-- Banner de reaproveitamento do mês anterior -->
+    <div id="carryover-banner" class="carryover-banner">
+      <span class="carryover-text" id="carryover-text">
+        Este mês ainda está vazio. Deseja puxar a base do mês anterior?
+      </span>
+      <button type="button" class="btn-carryover" id="btn-copy-prev-month">
+        Copiar mês anterior
+      </button>
     </div>
 
     <!-- ================= ABA 1: ENTRADAS & CONTAS ================= -->
@@ -1090,11 +1139,11 @@
         </div>
       </section>
 
-      <!-- Lista de Compras Interativa (Botões) -->
+      <!-- Lista de Compras Interativa (Botões clicáveis para excluir) -->
       <section class="section-card">
         <div class="section-head">
           <h2 class="section-title">🛍️ Lista de Compras</h2>
-          <span class="section-hint">Toque no ✕ para remover</span>
+          <span class="section-hint">Toque no botão para excluir</span>
         </div>
 
         <form id="shopping-add-form" class="inline-row" style="margin-bottom: 12px;">
@@ -1113,19 +1162,136 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
 
-    // ================= DATA MÊS/ANO AUTOMÁTICA =================
-    let selectedDate = new Date();
+    const DAY_MS = 24 * 60 * 60 * 1000;
 
-    function updateMonthDisplay() {
-      const label = selectedDate.toLocaleDateString("pt-BR", {
+    // ================= ESTRUTURA POR MÊS (YYYY-MM) =================
+    let selectedDate = new Date();
+    let monthlyStore = {};
+    let draggedExpenseId = null;
+
+    function getMonthKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      return `${y}-${m}`;
+    }
+
+    function getPreviousMonthKey(dateObj) {
+      const prev = new Date(dateObj.getFullYear(), dateObj.getMonth() - 1, 1);
+      return getMonthKey(prev);
+    }
+
+    function formatMonthTitle(dateObj) {
+      const label = dateObj.toLocaleDateString("pt-BR", {
         month: "long",
         year: "numeric",
       });
-      const capitalized = label.charAt(0).toUpperCase() + label.slice(1);
-      document.getElementById("current-month-label").textContent = capitalized;
+      return label.charAt(0).toUpperCase() + label.slice(1);
+    }
+
+    function createDefaultMonthData() {
+      return {
+        totalEntradas: 0,
+        expenses: [],
+        piggySaved: 0,
+        piggyGoal: 1500,
+        piggyLogs: [],
+        supplies: [
+          { id: "sup-1", name: "Café", totalDays: 14, createdAt: Date.now() - 9 * DAY_MS },
+          { id: "sup-2", name: "Detergente", totalDays: 20, createdAt: Date.now() - 5 * DAY_MS },
+          { id: "sup-3", name: "Pão / Lanche", totalDays: 6, createdAt: Date.now() - 2 * DAY_MS },
+        ],
+        manualShoppingItems: [{ id: "shop-m1", name: "Água mineral", isAuto: false }],
+        fuelAvg: "11,5 km/L",
+        fuelLast: "Último: R$ 150,00 (30 L)",
+        oilTargetKm: 145000,
+        oilCurrentKm: 142600,
+        hasUserData: false,
+      };
+    }
+
+    function getCurrentMonthData() {
+      const key = getMonthKey(selectedDate);
+      if (!monthlyStore[key]) {
+        monthlyStore[key] = createDefaultMonthData();
+      }
+      return monthlyStore[key];
+    }
+
+    function isMonthEmpty(data) {
+      return (
+        !data.hasUserData &&
+        data.totalEntradas === 0 &&
+        data.expenses.length === 0 &&
+        data.piggySaved === 0
+      );
+    }
+
+    function updateCarryoverBanner() {
+      const currentKey = getMonthKey(selectedDate);
+      const prevKey = getPreviousMonthKey(selectedDate);
+      const currentData = getCurrentMonthData();
+      const prevData = monthlyStore[prevKey];
+      const banner = document.getElementById("carryover-banner");
+
+      if (currentKey !== prevKey && prevData && prevData.hasUserData && isMonthEmpty(currentData)) {
+        const [py, pm] = prevKey.split("-");
+        const prevDateObj = new Date(Number(py), Number(pm) - 1, 1);
+        document.getElementById("carryover-text").textContent =
+          `Base de ${formatMonthTitle(prevDateObj)} disponível. Deseja copiar para ${formatMonthTitle(selectedDate)}?`;
+        banner.classList.add("visible");
+      } else {
+        banner.classList.remove("visible");
+      }
+    }
+
+    document.getElementById("btn-copy-prev-month").addEventListener("click", () => {
+      const prevKey = getPreviousMonthKey(selectedDate);
+      const prevData = monthlyStore[prevKey];
+      if (!prevData) return;
+
+      const currentKey = getMonthKey(selectedDate);
+      monthlyStore[currentKey] = {
+        totalEntradas: prevData.totalEntradas,
+        expenses: prevData.expenses.map((e, idx) => ({
+          ...e,
+          id: `${currentKey}-exp-${idx}`,
+          paid: false, // Reaproveita a conta, mas inicia pendente para o novo mês
+        })),
+        piggySaved: 0,
+        piggyGoal: prevData.piggyGoal,
+        piggyLogs: [],
+        supplies: prevData.supplies.map((s, idx) => ({
+          ...s,
+          id: `${currentKey}-sup-${idx}`,
+          createdAt: Date.now(),
+        })),
+        manualShoppingItems: [...prevData.manualShoppingItems],
+        fuelAvg: prevData.fuelAvg,
+        fuelLast: prevData.fuelLast,
+        oilTargetKm: prevData.oilTargetKm,
+        oilCurrentKm: prevData.oilCurrentKm,
+        hasUserData: true,
+      };
+
+      syncInputsFromMonth();
+      renderAll();
+    });
+
+    function syncInputsFromMonth() {
+      const data = getCurrentMonthData();
+      document.getElementById("oil-target-km").value = data.oilTargetKm;
+      document.getElementById("oil-current-km").value = data.oilCurrentKm;
+      document.getElementById("fuel-avg-display").textContent = data.fuelAvg;
+      document.getElementById("fuel-last-display").textContent = data.fuelLast;
+    }
+
+    function updateMonthDisplay() {
+      document.getElementById("current-month-label").textContent = formatMonthTitle(selectedDate);
       const monthOnly = selectedDate.toLocaleDateString("pt-BR", { month: "long" });
       document.getElementById("piggy-month-title").textContent =
         `🐷 Cofrinho — ${monthOnly.charAt(0).toUpperCase() + monthOnly.slice(1)}`;
+      syncInputsFromMonth();
+      renderAll();
     }
 
     document.getElementById("prev-month").addEventListener("click", () => {
@@ -1137,8 +1303,6 @@
       selectedDate.setMonth(selectedDate.getMonth() + 1);
       updateMonthDisplay();
     });
-
-    updateMonthDisplay();
 
     // ================= FORMATAÇÃO AMIGÁVEL PARA DISLEXIA =================
     function formatMoneyHTML(value) {
@@ -1174,11 +1338,7 @@
       });
     });
 
-    // ================= ABA 1: ENTRADAS & CONTAS =================
-    let totalEntradas = 0;
-    let expenses = [];
-    let draggedExpenseId = null;
-
+    // ================= LEITURA DE PDF (ENTRADAS E DESPESAS) =================
     const pdfInInput = document.getElementById("pdf-in-input");
     const pdfOutInput = document.getElementById("pdf-out-input");
 
@@ -1217,6 +1377,7 @@
     pdfInInput.addEventListener("change", async (e) => {
       const file = e.target.files[0];
       if (!file) return;
+      const data = getCurrentMonthData();
       const lines = await extractLinesFromPDF(file);
       let sumIn = 0;
       const valRegex = /R\$\s*(\d{1,3}(?:\.\d{3})*,\d{2})/;
@@ -1228,8 +1389,9 @@
       });
 
       if (sumIn > 0) {
-        totalEntradas += sumIn;
-        renderFluxo();
+        data.totalEntradas += sumIn;
+        data.hasUserData = true;
+        renderAll();
       }
       pdfInInput.value = "";
     });
@@ -1237,46 +1399,51 @@
     pdfOutInput.addEventListener("change", async (e) => {
       const file = e.target.files[0];
       if (!file) return;
+      const data = getCurrentMonthData();
       const lines = await extractLinesFromPDF(file);
       const itemRegex = /^(.+?)\s*\|\s*(.+?)\s*\|\s*R\$\s*(\d{1,3}(?:\.\d{3})*,\d{2})$/;
 
       lines.forEach((line, idx) => {
         const m = line.match(itemRegex);
         if (m) {
-          expenses.push({
+          data.expenses.push({
             id: `exp-${Date.now()}-${idx}`,
             friendlyDate: m[1].trim(),
             name: m[2].trim(),
             amount: parseFloat(m[3].replace(/\./g, "").replace(",", ".")),
             paid: false,
           });
+          data.hasUserData = true;
         }
       });
 
-      renderFluxo();
+      renderAll();
       pdfOutInput.value = "";
     });
 
     document.getElementById("btn-demo").addEventListener("click", () => {
-      totalEntradas = 6450.00;
-      expenses = [
+      const data = getCurrentMonthData();
+      data.totalEntradas = 6450.00;
+      data.expenses = [
         { id: "1", friendlyDate: "Vence Hoje", name: "Condomínio", amount: 580.00, paid: false },
         { id: "2", friendlyDate: "Dia 10 (Quinta)", name: "Energia Energisa", amount: 245.90, paid: false },
         { id: "3", friendlyDate: "Dia 12 (Sábado)", name: "Internet YO Telecom", amount: 119.90, paid: false },
         { id: "4", friendlyDate: "Dia 15 (Terça)", name: "Cartão de Crédito", amount: 1420.50, paid: false },
         { id: "5", friendlyDate: "Dia 20 (Domingo)", name: "Supermercado", amount: 850.00, paid: false },
       ];
-      renderFluxo();
+      data.hasUserData = true;
+      renderAll();
     });
 
     document.getElementById("btn-reset").addEventListener("click", () => {
-      totalEntradas = 0;
-      expenses = [];
-      renderFluxo();
+      const key = getMonthKey(selectedDate);
+      monthlyStore[key] = createDefaultMonthData();
+      renderAll();
     });
 
     function togglePaid(id, paidState) {
-      expenses = expenses.map((item) => (item.id === id ? { ...item, paid: paidState } : item));
+      const data = getCurrentMonthData();
+      data.expenses = data.expenses.map((item) => (item.id === id ? { ...item, paid: paidState } : item));
       renderFluxo();
     }
 
@@ -1296,20 +1463,21 @@
     });
 
     function renderFluxo() {
-      const pending = expenses.filter((e) => !e.paid);
-      const paid = expenses.filter((e) => e.paid);
+      const data = getCurrentMonthData();
+      const pending = data.expenses.filter((e) => !e.paid);
+      const paid = data.expenses.filter((e) => e.paid);
 
       const totalPago = paid.reduce((acc, item) => acc + item.amount, 0);
-      const saldoLivre = totalEntradas - totalPago;
+      const saldoLivre = data.totalEntradas - totalPago;
 
       const saldoEl = document.getElementById("saldo-livre");
       saldoEl.innerHTML = formatMoneyHTML(saldoLivre);
       saldoEl.classList.toggle("negative", saldoLivre < 0);
 
-      document.getElementById("total-entradas").textContent = formatBRL(totalEntradas);
+      document.getElementById("total-entradas").textContent = formatBRL(data.totalEntradas);
       document.getElementById("total-pago").textContent = formatBRL(totalPago);
 
-      const pct = totalEntradas > 0 ? Math.max(0, Math.min(100, (saldoLivre / totalEntradas) * 100)) : 0;
+      const pct = data.totalEntradas > 0 ? Math.max(0, Math.min(100, (saldoLivre / data.totalEntradas) * 100)) : 0;
       document.getElementById("saldo-bar").style.width = `${pct}%`;
 
       document.getElementById("pending-count").textContent = pending.length;
@@ -1361,31 +1529,34 @@
       }
     }
 
-    // ================= ABA 2: COFRINHO (META EDITÁVEL + VALOR DIGITÁVEL) =================
-    let piggySaved = 0;
-    let piggyGoal = 1500;
-    let piggyLogs = [];
-
+    // ================= ABA 2: COFRINHO =================
     document.getElementById("btn-toggle-goal").addEventListener("click", () => {
+      const data = getCurrentMonthData();
       const editor = document.getElementById("goal-editor");
       editor.classList.toggle("open");
-      document.getElementById("goal-input").value = piggyGoal;
+      document.getElementById("goal-input").value = data.piggyGoal;
     });
 
     document.getElementById("btn-save-goal").addEventListener("click", () => {
+      const data = getCurrentMonthData();
       const newGoal = parseFloat(document.getElementById("goal-input").value);
       if (newGoal > 0) {
-        piggyGoal = newGoal;
+        data.piggyGoal = newGoal;
+        data.hasUserData = true;
         document.getElementById("goal-editor").classList.remove("open");
         renderPiggy();
+        updateCarryoverBanner();
       }
     });
 
     function addPiggyDeposit(val, originLabel) {
       if (!val || val <= 0) return;
-      piggySaved += val;
-      piggyLogs.unshift({ label: originLabel, amount: val });
+      const data = getCurrentMonthData();
+      data.piggySaved += val;
+      data.piggyLogs.unshift({ label: originLabel, amount: val });
+      data.hasUserData = true;
       renderPiggy();
+      updateCarryoverBanner();
     }
 
     document.querySelectorAll(".btn-quick-save").forEach((btn) => {
@@ -1404,18 +1575,19 @@
     });
 
     function renderPiggy() {
-      document.getElementById("piggy-total").innerHTML = formatMoneyHTML(piggySaved);
-      document.getElementById("piggy-goal-label").textContent = `Meta: ${formatBRL(piggyGoal)}`;
-      const pct = piggyGoal > 0 ? Math.min(100, Math.round((piggySaved / piggyGoal) * 100)) : 0;
+      const data = getCurrentMonthData();
+      document.getElementById("piggy-total").innerHTML = formatMoneyHTML(data.piggySaved);
+      document.getElementById("piggy-goal-label").textContent = `Meta: ${formatBRL(data.piggyGoal)}`;
+      const pct = data.piggyGoal > 0 ? Math.min(100, Math.round((data.piggySaved / data.piggyGoal) * 100)) : 0;
       document.getElementById("piggy-bar").style.width = `${pct}%`;
       document.getElementById("piggy-percent").textContent = `${pct}% da meta`;
 
       const histEl = document.getElementById("piggy-history");
-      if (piggyLogs.length === 0) {
+      if (data.piggyLogs.length === 0) {
         histEl.innerHTML = `<div class="empty-msg">Use os botões ou digite um valor acima para guardar hoje.</div>`;
         return;
       }
-      histEl.innerHTML = piggyLogs
+      histEl.innerHTML = data.piggyLogs
         .map(
           (log) => `
           <div class="paid-chip" style="border-color: var(--piggy-border);">
@@ -1426,16 +1598,7 @@
         .join("");
     }
 
-    // ================= ABA 3: SUPRIMENTOS, GASOLINA, ÓLEO E LISTA DE COMPRAS =================
-    const DAY_MS = 24 * 60 * 60 * 1000;
-    let supplies = [
-      { id: "sup-1", name: "Café", totalDays: 14, createdAt: Date.now() - 9 * DAY_MS },
-      { id: "sup-2", name: "Detergente", totalDays: 20, createdAt: Date.now() - 5 * DAY_MS },
-      { id: "sup-3", name: "Pão / Lanche", totalDays: 6, createdAt: Date.now() - 2 * DAY_MS },
-    ];
-    let manualShoppingItems = [{ id: "shop-m1", name: "Água mineral", isAuto: false }];
-    let dismissedAutoIds = new Set();
-
+    // ================= ABA 3: SUPRIMENTOS, GASOLINA, ÓLEO E COMPRAS =================
     function getRemainingDays(item) {
       const elapsed = Math.floor((Date.now() - item.createdAt) / DAY_MS);
       return Math.max(0, item.totalDays - elapsed);
@@ -1443,13 +1606,14 @@
 
     document.getElementById("supply-form").addEventListener("submit", (e) => {
       e.preventDefault();
+      const data = getCurrentMonthData();
       const nameEl = document.getElementById("supply-name-input");
       const daysEl = document.getElementById("supply-days-input");
       const name = nameEl.value.trim();
       const days = parseInt(daysEl.value, 10);
       if (!name || !days || days < 1) return;
 
-      supplies.unshift({
+      data.supplies.unshift({
         id: `sup-${Date.now()}`,
         name,
         totalDays: days,
@@ -1462,10 +1626,11 @@
 
     document.getElementById("shopping-add-form").addEventListener("submit", (e) => {
       e.preventDefault();
+      const data = getCurrentMonthData();
       const input = document.getElementById("shopping-new-input");
       const text = input.value.trim();
       if (!text) return;
-      manualShoppingItems.unshift({
+      data.manualShoppingItems.unshift({
         id: `shop-${Date.now()}`,
         name: text,
         isAuto: false,
@@ -1474,24 +1639,27 @@
       renderSuppliesAndShopping();
     });
 
+    // Clique no próprio botão exclui/conclui o item sem digitação
     function removeShoppingChip(id, isAuto) {
+      const data = getCurrentMonthData();
       if (isAuto) {
-        // Ao remover da lista de compras um item automático, reinicia o ciclo dele como comprado
-        supplies = supplies.map((s) =>
+        data.supplies = data.supplies.map((s) =>
           s.id === id ? { ...s, createdAt: Date.now() } : s
         );
       } else {
-        manualShoppingItems = manualShoppingItems.filter((item) => item.id !== id);
+        data.manualShoppingItems = data.manualShoppingItems.filter((item) => item.id !== id);
       }
       renderSuppliesAndShopping();
     }
 
     function renderSuppliesAndShopping() {
+      const data = getCurrentMonthData();
       const listEl = document.getElementById("supplies-list");
-      if (supplies.length === 0) {
+
+      if (data.supplies.length === 0) {
         listEl.innerHTML = `<div class="empty-msg">Cadastre um produto acima.</div>`;
       } else {
-        listEl.innerHTML = supplies
+        listEl.innerHTML = data.supplies
           .map((item) => {
             const left = getRemainingDays(item);
             const pct = Math.min(100, Math.round((left / item.totalDays) * 100));
@@ -1524,8 +1692,7 @@
           .join("");
       }
 
-      // Gera botões da Lista de Compras (itens manuais + suprimentos com <= 7 dias)
-      const autoShopping = supplies
+      const autoShopping = data.supplies
         .filter((s) => getRemainingDays(s) <= 7)
         .map((s) => ({
           id: s.id,
@@ -1533,7 +1700,7 @@
           isAuto: true,
         }));
 
-      const allChips = [...manualShoppingItems, ...autoShopping];
+      const allChips = [...data.manualShoppingItems, ...autoShopping];
       const chipsWrap = document.getElementById("shopping-buttons-list");
 
       if (allChips.length === 0) {
@@ -1546,41 +1713,48 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = `shop-chip-btn ${chip.isAuto ? "auto-item" : ""}`;
+        btn.title = "Toque para excluir da lista";
         btn.innerHTML = `
           <span>${chip.name}</span>
-          <span class="chip-del" title="Remover / Comprado">✕</span>
+          <span class="chip-tag-done">Toque p/ tirar</span>
         `;
         btn.addEventListener("click", () => removeShoppingChip(chip.id, chip.isAuto));
         chipsWrap.appendChild(btn);
       });
     }
 
-    // Gasolina
     document.getElementById("fuel-form").addEventListener("submit", (e) => {
       e.preventDefault();
+      const data = getCurrentMonthData();
       const liters = parseFloat(document.getElementById("fuel-liters").value);
       const kmDriven = parseFloat(document.getElementById("fuel-km-driven").value);
       const cost = parseFloat(document.getElementById("fuel-cost").value) || 0;
       if (!liters || !kmDriven || liters <= 0) return;
 
-      const avg = (kmDriven / liters).toFixed(1).replace(".", ",");
-      document.getElementById("fuel-avg-display").textContent = `${avg} km/L`;
-      document.getElementById("fuel-last-display").textContent =
-        cost > 0 ? `Último: ${formatBRL(cost)} (${liters} L)` : `Último: ${liters} L • ${kmDriven} km`;
+      const avg = `${(kmDriven / liters).toFixed(1).replace(".", ",")} km/L`;
+      const last = cost > 0 ? `Último: ${formatBRL(cost)} (${liters} L)` : `Último: ${liters} L • ${kmDriven} km`;
+
+      data.fuelAvg = avg;
+      data.fuelLast = last;
+
+      document.getElementById("fuel-avg-display").textContent = avg;
+      document.getElementById("fuel-last-display").textContent = last;
 
       e.target.reset();
     });
 
-    // Controle Troca de Óleo (Subtração + Previsão por tempo)
     const oilTargetInput = document.getElementById("oil-target-km");
     const oilCurrentInput = document.getElementById("oil-current-km");
-    const monthlyKmAvg = 800; // Base estimada de km/mês (ajustável futuramente pelo histórico)
+    const monthlyKmAvg = 800;
 
     function updateOilForecast() {
+      const data = getCurrentMonthData();
       const targetKm = parseFloat(oilTargetInput.value) || 0;
       const currentKm = parseFloat(oilCurrentInput.value) || 0;
-      const diff = targetKm - currentKm;
+      data.oilTargetKm = targetKm;
+      data.oilCurrentKm = currentKm;
 
+      const diff = targetKm - currentKm;
       const remEl = document.getElementById("oil-remaining-km");
       const forecastEl = document.getElementById("oil-forecast-label");
 
@@ -1597,8 +1771,7 @@
       remEl.style.color = "var(--text)";
 
       const monthsLeft = Math.max(1, Math.round(diff / monthlyKmAvg));
-      const futureDate = new Date();
-      futureDate.setMonth(futureDate.getMonth() + monthsLeft);
+      const futureDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + monthsLeft, 1);
       const futureLabel = futureDate.toLocaleDateString("pt-BR", {
         month: "long",
         year: "numeric",
@@ -1613,9 +1786,15 @@
     oilTargetInput.addEventListener("input", updateOilForecast);
     oilCurrentInput.addEventListener("input", updateOilForecast);
 
-    // Inicializa renderizações
-    renderSuppliesAndShopping();
-    updateOilForecast();
+    function renderAll() {
+      updateCarryoverBanner();
+      renderFluxo();
+      renderPiggy();
+      renderSuppliesAndShopping();
+      updateOilForecast();
+    }
+
+    updateMonthDisplay();
   </script>
 </body>
 </html>
