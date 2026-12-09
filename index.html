@@ -123,6 +123,16 @@
       margin-bottom: 12px;
     }
 
+    .login-logo {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      object-fit: cover;
+      margin: 4px auto 12px;
+      display: block;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+    }
+
     .hero-title {
       margin: 0 0 8px;
       font-size: 1.6rem;
@@ -994,10 +1004,11 @@
 </head>
 <body>
 
-  <!-- ================= TELA 1: LOGIN COM nos.adm ================= -->
+  <!-- ================= TELA 1: LOGIN ================= -->
   <main id="login-screen" class="screen active">
     <div class="hero-card">
       <span class="hero-badge">Acesso Privado • Casal</span>
+      <img src="./icon.png" alt="Logo Nosso Caixa" class="login-logo" />
       <h1 class="hero-title">Nosso Caixa</h1>
       <p class="hero-subtitle">
         Entradas, contas a pagar, cofrinho mensal e suprimentos em um só lugar, sem bagunça.
@@ -1007,8 +1018,7 @@
           type="text"
           id="shortcut-input"
           class="input-field"
-          value="nos.adm"
-          placeholder="nos.adm"
+          placeholder="Digite seu usuário (ex.: nos.adm)"
           autocomplete="username"
         />
         <input
@@ -1647,7 +1657,12 @@
       const resolvedEmail = SHORTCUT_MAP[rawUser] || (rawUser === "nos.adm" ? "nos.adm@email.com" : rawUser);
 
       if (!resolvedEmail || !password) {
-        feedbackEl.textContent = "Digite nos.adm e a sua senha.";
+        feedbackEl.textContent = "Digite seu usuário/e-mail e a sua senha.";
+        return;
+      }
+
+      if (!sbClient) {
+        feedbackEl.textContent = "Conexão com a nuvem indisponível no momento.";
         return;
       }
 
@@ -1685,18 +1700,11 @@
       currentUser = null;
       document.getElementById("app-screen").classList.remove("active");
       document.getElementById("login-screen").classList.add("active");
-      document.getElementById("shortcut-input").value = "nos.adm";
+      document.getElementById("shortcut-input").value = "";
+      document.getElementById("password-input").value = "";
     });
 
     (async function bootSession() {
-      const params = new URLSearchParams(window.location.search);
-      const hashShortcut = window.location.hash.replace("#", "").trim().toLowerCase();
-      const queryShortcut = (params.get("acesso") || "").trim().toLowerCase();
-
-      if (hashShortcut === "nos.adm" || queryShortcut === "nos.adm") {
-        document.getElementById("shortcut-input").value = "nos.adm";
-      }
-
       if (isSupabaseConfigured) {
         const { data } = await sbClient.auth.getSession();
         if (data?.session?.user) {
