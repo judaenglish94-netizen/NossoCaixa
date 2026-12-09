@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e1b4b" />
+  <title>Nosso Caixa — Controle, Cofrinho & Suprimentos</title>
+
+  <!-- PDF.js via CDN para leitura local dos PDFs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    :root {
+      --bg-base: #13162b;
+      --bg-top: #232056;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --text: #0f172a;
+      --text-on-dark: #f8fafc;
+      --text-on-dark-muted: #c7d2fe;
+      --text-secondary: #475569;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --dark-border: rgba(199, 210, 254, 0.16);
+
+      --brand: #3730a3;
+      --brand-soft: #eef2ff;
+      --brand-border: #c7d2fe;
+
+      /* Paleta semântica suave (TDAH / Discalculia) */
+      --in-bg: #f0fdfa;
+      --in-border: #99f6e4;
+      --in-accent: #0f766e;
+
+      --out-bg: #fffbeb;
+      --out-border: #fde68a;
+      --out-accent: #b45309;
+
+      --paid-bg: #f0fdf4;
+      --paid-border: #bbf7d0;
+      --paid-accent: #15803d;
+
+      --piggy-bg: #fdf4f8;
+      --piggy-border: #fbcfe8;
+      --piggy-accent: #9d174d;
+
+      --car-bg: #eff6ff;
+      --car-border: #bfdbfe;
+      --car-accent: #1d4ed8;
+
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --shadow-sm: 0 2px 6px rgba(10, 13, 30, 0.12);
+      --shadow-md: 0 12px 30px rgba(8, 10, 24, 0.36);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 50% -6%, rgba(67, 56, 202, 0.42) 0%, transparent 56%),
+        radial-gradient(circle at 88% 20%, rgba(15, 118, 110, 0.18) 0%, transparent 45%),
+        linear-gradient(180deg, var(--bg-top) 0%, var(--bg-base) 100%);
+      background-attachment: fixed;
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      max-width: 620px;
+      margin: 0 auto;
+      padding: 16px 14px 40px;
+      flex: 1;
+    }
+
+    .screen.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ================= TELA DE LOGIN ================= */
+    #login-screen {
+      justify-content: center;
+      align-items: center;
+      padding: 24px 16px;
+    }
+
+    .hero-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 32px 22px;
+      width: 100%;
+      text-align: center;
+      box-shadow: var(--shadow-md);
+    }
+
+    .hero-badge {
+      display: inline-block;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .hero-title {
+      margin: 0 0 8px;
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .hero-subtitle {
+      margin: 0 auto 22px;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      max-width: 330px;
+    }
+
+    .login-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .input-field {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-strong);
+      font-size: 0.98rem;
+      color: var(--text);
+      background: var(--surface-subtle);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--brand);
+      background: #ffffff;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 15px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: #ffffff;
+      background: linear-gradient(135deg, var(--brand) 0%, #4338ca 100%);
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(49, 46, 129, 0.35);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.985);
+    }
+
+    .auth-note {
+      margin-top: 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* ================= TOPBAR & NAVEGAÇÃO (3 ABAS) ================= */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      color: var(--text-on-dark);
+    }
+
+    .topbar-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .month-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid var(--dark-border);
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+
+    .month-arrow {
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 2px 6px;
+      font-size: 0.85rem;
+    }
+
+    .month-pill {
+      color: #ffffff;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: capitalize;
+    }
+
+    .nav-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.15fr;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 5px;
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+      border: 1px solid var(--dark-border);
+    }
+
+    .nav-tab {
+      padding: 10px 6px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-on-dark-muted);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .nav-tab.active {
+      background: var(--surface);
+      color: var(--brand);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* ================= PAINEL DE SALDO ================= */
+    .balance-card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 18px 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-md);
+      border: 1px solid var(--border);
+    }
+
+    .balance-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .balance-main {
+      font-size: 2.15rem;
+      font-weight: 900;
+      color: var(--in-accent);
+      margin: 4px 0 12px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .balance-main.negative {
+      color: #b91c1c;
+    }
+
+    .cents {
+      font-size: 0.62em;
+      opacity: 0.78;
+      font-weight: 700;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #0f766e 0%, #10b981 100%);
+      width: 100%;
+      transition: width 0.3s ease;
+    }
+
+    .balance-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .metric-box {
+      background: var(--surface-subtle);
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+    }
+
+    .metric-title {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .metric-value {
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ================= ALIMENTAÇÃO FÁCIL ================= */
+    .feed-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .btn-feed {
+      padding: 13px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      text-align: center;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-feed-in {
+      background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+    }
+
+    .btn-feed-out {
+      background: linear-gradient(135deg, #312e81 0%, #3730a3 100%);
+    }
+
+    .btn-feed span.sub {
+      font-size: 0.72rem;
+      font-weight: 500;
+      opacity: 0.88;
+    }
+
+    .helper-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-on-dark);
+      border: 1px solid var(--dark-border);
+      border-radius: var(--radius-sm);
+      padding: 7px 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* ================= FILA DE CONTAS & CAIXA PAGO ================= */
+    .section-card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .section-hint {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .expense-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .expense-btn {
+      background: var(--out-bg);
+      border: 1.5px solid var(--out-border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      cursor: grab;
+    }
+
+    .exp-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .exp-name {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .exp-date-badge {
+      display: inline-block;
+      width: fit-content;
+      background: #ffffff;
+      border: 1px solid var(--out-border);
+      color: var(--out-accent);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .exp-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .exp-amount {
+      font-size: 1.02rem;
+      font-weight: 900;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .btn-pay-tap {
+      background: var(--paid-accent);
+      color: #ffffff;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 10px 13px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .paid-dropzone {
+      background: var(--paid-bg);
+      border: 2px dashed var(--paid-border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      transition: all 0.15s ease;
+    }
+
+    .paid-dropzone.drag-over {
+      border-color: var(--paid-accent);
+      background: #dcfce7;
+      transform: scale(1.01);
+    }
+
+    .paid-chip {
+      background: #ffffff;
+      border: 1px solid var(--paid-border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .paid-chip-title {
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--text);
+      text-decoration: line-through;
+      opacity: 0.78;
+    }
+
+    .btn-undo {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    /* ================= ABA 2: COFRINHO EDITÁVEL ================= */
+    .piggy-card {
+      background: linear-gradient(180deg, var(--piggy-bg) 0%, #ffffff 100%);
+      border: 1.5px solid var(--piggy-border);
+      border-radius: var(--radius-lg);
+      padding: 18px 16px;
+      box-shadow: var(--shadow-md);
+      margin-bottom: 12px;
+    }
+
+    .piggy-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .piggy-title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--piggy-accent);
+      text-transform: capitalize;
+    }
+
+    .btn-edit-goal {
+      background: #ffffff;
+      border: 1px solid var(--piggy-border);
+      color: var(--piggy-accent);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .goal-editor-box {
+      display: none;
+      margin-top: 10px;
+      background: #ffffff;
+      border: 1px solid var(--piggy-border);
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      gap: 8px;
+      align-items: center;
+    }
+
+    .goal-editor-box.open {
+      display: flex;
+    }
+
+    .piggy-big {
+      font-size: 2.1rem;
+      font-weight: 900;
+      color: var(--text);
+      margin: 8px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .piggy-progress {
+      width: 100%;
+      height: 14px;
+      background: #fce7f3;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .piggy-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #be185d 0%, #ec4899 100%);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .quick-save-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .btn-quick-save {
+      padding: 11px 6px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--piggy-border);
+      background: #ffffff;
+      color: var(--piggy-accent);
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .custom-save-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-piggy-submit {
+      background: var(--piggy-accent);
+      color: #ffffff;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 0 16px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* ================= ABA 3: SUPRIMENTOS & CARRO ================= */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 10px;
+      align-items: start;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 400px) {
+      .split-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .compact-card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 13px 12px;
+      box-shadow: var(--shadow-md);
+      border: 1px solid var(--border);
+    }
+
+    .inline-form {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .inline-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-input {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      font-size: 0.84rem;
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mini-btn {
+      background: var(--brand);
+      color: #ffffff;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .supply-item {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 9px;
+      margin-bottom: 6px;
+    }
+
+    .supply-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .supply-name {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .supply-badge {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .badge-ok { background: #dcfce7; color: #15803d; }
+    .badge-warn { background: #fef3c7; color: #b45309; }
+    .badge-urgent { background: #fee2e2; color: #b91c1c; }
+
+    .supply-bar-bg {
+      width: 100%;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .supply-bar-fill {
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+
+    /* Caixa Gasolina */
+    .fuel-card {
+      background: linear-gradient(180deg, var(--car-bg) 0%, #ffffff 100%);
+      border: 1.5px solid var(--car-border);
+    }
+
+    .fuel-stat {
+      background: #ffffff;
+      border: 1px solid var(--car-border);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .fuel-stat strong {
+      display: block;
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: var(--car-accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fuel-stat span {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    /* Controle Troca de Óleo */
+    .oil-card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-md);
+      border: 1px solid var(--border);
+    }
+
+    .oil-inputs-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .oil-result-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .oil-km-left {
+      font-size: 1.05rem;
+      font-weight: 900;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .oil-forecast {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--brand);
+      background: var(--brand-soft);
+      padding: 4px 9px;
+      border-radius: 8px;
+    }
+
+    /* Lista de Compras em Botões */
+    .shopping-chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .shop-chip-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--out-bg);
+      border: 1.5px solid var(--out-border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .shop-chip-btn.auto-item {
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+
+    .chip-del {
+      background: rgba(15, 23, 42, 0.08);
+      color: var(--text);
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 900;
+    }
+
+    .empty-msg {
+      text-align: center;
+      padding: 14px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= TELA 1: LOGIN ================= -->
+  <main id="login-screen" class="screen active">
+    <div class="hero-card">
+      <span class="hero-badge">Acesso Privado • Casal</span>
+      <h1 class="hero-title">Nosso Caixa</h1>
+      <p class="hero-subtitle">
+        Entradas, contas a pagar, cofrinho mensal e suprimentos em um só lugar, sem bagunça.
+      </p>
+      <form id="login-form" class="login-form">
+        <input type="email" class="input-field" placeholder="Seu e-mail (opcional no teste)" />
+        <input type="password" class="input-field" placeholder="Sua senha (opcional no teste)" />
+        <button type="submit" class="btn-primary">Entrar no App</button>
+      </form>
+      <p class="auth-note">
+        🔒 Modo esqueleto: clique direto em "Entrar no App" para testar.
+      </p>
+    </div>
+  </main>
+
+  <!-- ================= TELA 2: APP PRINCIPAL ================= -->
+  <main id="app-screen" class="screen">
+    <div class="topbar">
+      <div class="topbar-title">💰 Nosso Caixa</div>
+      <div class="month-switcher">
+        <button type="button" class="month-arrow" id="prev-month" aria-label="Mês anterior">‹</button>
+        <span class="month-pill" id="current-month-label"></span>
+        <button type="button" class="month-arrow" id="next-month" aria-label="Próximo mês">›</button>
+      </div>
+    </div>
+
+    <div class="nav-tabs">
+      <button type="button" class="nav-tab active" data-tab="fluxo">Entradas & Contas</button>
+      <button type="button" class="nav-tab" data-tab="cofrinho">🐷 Cofrinho</button>
+      <button type="button" class="nav-tab" data-tab="suprimentos">🛒 Casa & Carro</button>
+    </div>
+
+    <!-- ================= ABA 1: ENTRADAS & CONTAS ================= -->
+    <div id="tab-fluxo">
+      <section class="balance-card">
+        <div class="balance-label">Saldo Livre em Caixa</div>
+        <div class="balance-main" id="saldo-livre">R$ 0<span class="cents">,00</span></div>
+
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="saldo-bar"></div>
+        </div>
+
+        <div class="balance-metrics">
+          <div class="metric-box">
+            <div class="metric-title">Total Entradas</div>
+            <div class="metric-value" style="color: var(--in-accent);" id="total-entradas">R$ 0,00</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Já Pago</div>
+            <div class="metric-value" style="color: var(--paid-accent);" id="total-pago">R$ 0,00</div>
+          </div>
+        </div>
+      </section>
+
+      <input type="file" id="pdf-in-input" accept="application/pdf" hidden />
+      <input type="file" id="pdf-out-input" accept="application/pdf" hidden />
+
+      <div class="feed-grid">
+        <button type="button" class="btn-feed btn-feed-in" id="btn-load-in">
+          <span>+ Ler PDF de Entradas</span>
+          <span class="sub">Soma ao saldo em caixa</span>
+        </button>
+        <button type="button" class="btn-feed btn-feed-out" id="btn-load-out">
+          <span>+ Ler PDF de Despesas</span>
+          <span class="sub">Cria botões de contas</span>
+        </button>
+      </div>
+
+      <div class="helper-bar">
+        <button type="button" class="btn-ghost" id="btn-demo">Simular PDFs de exemplo</button>
+        <button type="button" class="btn-ghost" id="btn-reset">Limpar mês</button>
+      </div>
+
+      <section class="section-card">
+        <div class="section-head">
+          <h2 class="section-title">Contas a Pagar (<span id="pending-count">0</span>)</h2>
+          <span class="section-hint">Toque em Pagar ou arraste ↓</span>
+        </div>
+        <div id="pending-list" class="expense-list">
+          <div class="empty-msg">Nenhuma conta pendente. Carregue o PDF de despesas acima.</div>
+        </div>
+      </section>
+
+      <section id="paid-box" class="paid-dropzone">
+        <div class="section-head" style="border-bottom-color: var(--paid-border);">
+          <h2 class="section-title" style="color: var(--paid-accent);">✓ Contas Pagas (Abatidas)</h2>
+          <span class="section-hint" id="paid-count">0 pagas</span>
+        </div>
+        <div id="paid-list" class="expense-list">
+          <div class="empty-msg">Arraste uma conta para cá ou toque em <strong>✓ Pagar</strong>.</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= ABA 2: COFRINHO MENSAL ================= -->
+    <div id="tab-cofrinho" style="display: none;">
+      <section class="piggy-card">
+        <div class="piggy-head">
+          <h2 class="piggy-title" id="piggy-month-title">🐷 Cofrinho</h2>
+          <button type="button" class="btn-edit-goal" id="btn-toggle-goal">✎ Editar meta</button>
+        </div>
+
+        <div id="goal-editor" class="goal-editor-box">
+          <input type="number" id="goal-input" class="mini-input" placeholder="Nova meta (R$)" step="50" />
+          <button type="button" class="btn-piggy-submit" style="padding:9px 12px;" id="btn-save-goal">Salvar</button>
+        </div>
+
+        <div class="piggy-big" id="piggy-total">R$ 0<span class="cents">,00</span></div>
+        <div class="piggy-progress">
+          <div class="piggy-fill" id="piggy-bar"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:0.84rem; color:var(--text-secondary); font-weight:700;">
+          <span id="piggy-percent">0% da meta</span>
+          <span id="piggy-goal-label">Meta: R$ 1.500,00</span>
+        </div>
+
+        <div class="quick-save-grid">
+          <button type="button" class="btn-quick-save" data-add="50">+ R$ 50</button>
+          <button type="button" class="btn-quick-save" data-add="100">+ R$ 100</button>
+          <button type="button" class="btn-quick-save" data-add="250">+ R$ 250</button>
+        </div>
+
+        <div class="custom-save-row">
+          <input type="number" id="custom-piggy-input" class="input-field" placeholder="Outro valor (ex: 135,50)" step="0.01" />
+          <button type="button" id="btn-add-custom-piggy" class="btn-piggy-submit">+ Guardar</button>
+        </div>
+      </section>
+
+      <section class="section-card">
+        <div class="section-head">
+          <h2 class="section-title">Histórico de Depósitos</h2>
+        </div>
+        <div id="piggy-history" class="expense-list">
+          <div class="empty-msg">Use os botões ou digite um valor acima para guardar hoje.</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= ABA 3: SUPRIMENTOS & CARRO ================= -->
+    <div id="tab-suprimentos" style="display: none;">
+      <div class="split-grid">
+        <!-- Coluna Esquerda: Suprimentos da Casa -->
+        <section class="compact-card">
+          <div class="section-head">
+            <h2 class="section-title">📦 Suprimentos</h2>
+            <span class="section-hint">Contador</span>
+          </div>
+
+          <form id="supply-form" class="inline-form">
+            <input type="text" id="supply-name-input" class="mini-input" placeholder="Produto (ex: Café)" required />
+            <div class="inline-row">
+              <input type="number" id="supply-days-input" class="mini-input" placeholder="Dura (dias)" min="1" max="365" required />
+              <button type="submit" class="mini-btn">+ Add</button>
+            </div>
+          </form>
+
+          <div id="supplies-list"></div>
+        </section>
+
+        <!-- Coluna Direita: Consumo & Gasolina -->
+        <section class="compact-card fuel-card">
+          <div class="section-head" style="border-bottom-color: var(--car-border);">
+            <h2 class="section-title" style="color: var(--car-accent);">⛽ Gasolina</h2>
+          </div>
+
+          <div class="fuel-stat">
+            <strong id="fuel-avg-display">11,5 km/L</strong>
+            <span id="fuel-last-display">Último: R$ 150,00 (30 L)</span>
+          </div>
+
+          <form id="fuel-form" class="inline-form" style="margin-bottom:0;">
+            <input type="number" id="fuel-liters" class="mini-input" placeholder="Litros (ex: 25)" step="0.1" required />
+            <input type="number" id="fuel-km-driven" class="mini-input" placeholder="Km rodados (ex: 290)" step="1" required />
+            <input type="number" id="fuel-cost" class="mini-input" placeholder="Valor R$ (opcional)" step="0.01" />
+            <button type="submit" class="mini-btn" style="background: var(--car-accent); width:100%;">Atualizar Tanque</button>
+          </form>
+        </section>
+      </div>
+
+      <!-- Controle Simples Troca de Óleo -->
+      <section class="oil-card">
+        <div class="section-head">
+          <h2 class="section-title">🛢️ Controle Troca de Óleo</h2>
+          <span class="section-hint">Previsão automática</span>
+        </div>
+
+        <div class="oil-inputs-grid">
+          <div>
+            <label class="field-label" for="oil-target-km">Km da próxima troca</label>
+            <input type="number" id="oil-target-km" class="mini-input" value="145000" step="100" />
+          </div>
+          <div>
+            <label class="field-label" for="oil-current-km">Km atual do mês</label>
+            <input type="number" id="oil-current-km" class="mini-input" value="142600" step="10" />
+          </div>
+        </div>
+
+        <div class="oil-result-box">
+          <div>
+            <div style="font-size:0.72rem; color:var(--muted); font-weight:700;">Distância restante</div>
+            <div class="oil-km-left" id="oil-remaining-km">Faltam 2.400 km</div>
+          </div>
+          <div class="oil-forecast" id="oil-forecast-label">Previsão: Março 2027 (~3 meses)</div>
+        </div>
+      </section>
+
+      <!-- Lista de Compras Interativa (Botões) -->
+      <section class="section-card">
+        <div class="section-head">
+          <h2 class="section-title">🛍️ Lista de Compras</h2>
+          <span class="section-hint">Toque no ✕ para remover</span>
+        </div>
+
+        <form id="shopping-add-form" class="inline-row" style="margin-bottom: 12px;">
+          <input type="text" id="shopping-new-input" class="input-field" style="padding:10px 12px; font-size:0.9rem;" placeholder="Adicionar item rápido na lista..." required />
+          <button type="submit" class="mini-btn" style="padding:0 16px;">+ Botão</button>
+        </form>
+
+        <div id="shopping-buttons-list" class="shopping-chips-wrap"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    // ================= DATA MÊS/ANO AUTOMÁTICA =================
+    let selectedDate = new Date();
+
+    function updateMonthDisplay() {
+      const label = selectedDate.toLocaleDateString("pt-BR", {
+        month: "long",
+        year: "numeric",
+      });
+      const capitalized = label.charAt(0).toUpperCase() + label.slice(1);
+      document.getElementById("current-month-label").textContent = capitalized;
+      const monthOnly = selectedDate.toLocaleDateString("pt-BR", { month: "long" });
+      document.getElementById("piggy-month-title").textContent =
+        `🐷 Cofrinho — ${monthOnly.charAt(0).toUpperCase() + monthOnly.slice(1)}`;
+    }
+
+    document.getElementById("prev-month").addEventListener("click", () => {
+      selectedDate.setMonth(selectedDate.getMonth() - 1);
+      updateMonthDisplay();
+    });
+
+    document.getElementById("next-month").addEventListener("click", () => {
+      selectedDate.setMonth(selectedDate.getMonth() + 1);
+      updateMonthDisplay();
+    });
+
+    updateMonthDisplay();
+
+    // ================= FORMATAÇÃO AMIGÁVEL PARA DISLEXIA =================
+    function formatMoneyHTML(value) {
+      const abs = Math.abs(value);
+      const formatted = abs.toLocaleString("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      const [intPart, decPart] = formatted.split(",");
+      const sign = value < 0 ? "- " : "";
+      return `${sign}R$ ${intPart}<span class="cents">,${decPart}</span>`;
+    }
+
+    function formatBRL(value) {
+      return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    // ================= NAVEGAÇÃO =================
+    document.getElementById("login-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      document.getElementById("login-screen").classList.remove("active");
+      document.getElementById("app-screen").classList.add("active");
+    });
+
+    document.querySelectorAll(".nav-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".nav-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        const target = tab.dataset.tab;
+        document.getElementById("tab-fluxo").style.display = target === "fluxo" ? "block" : "none";
+        document.getElementById("tab-cofrinho").style.display = target === "cofrinho" ? "block" : "none";
+        document.getElementById("tab-suprimentos").style.display = target === "suprimentos" ? "block" : "none";
+      });
+    });
+
+    // ================= ABA 1: ENTRADAS & CONTAS =================
+    let totalEntradas = 0;
+    let expenses = [];
+    let draggedExpenseId = null;
+
+    const pdfInInput = document.getElementById("pdf-in-input");
+    const pdfOutInput = document.getElementById("pdf-out-input");
+
+    document.getElementById("btn-load-in").addEventListener("click", () => pdfInInput.click());
+    document.getElementById("btn-load-out").addEventListener("click", () => pdfOutInput.click());
+
+    async function extractLinesFromPDF(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let lines = [];
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+        const linesMap = {};
+        content.items.forEach((item) => {
+          const y = Math.round(item.transform[5]);
+          if (!linesMap[y]) linesMap[y] = [];
+          linesMap[y].push({ x: item.transform[4], str: item.str });
+        });
+        Object.keys(linesMap)
+          .sort((a, b) => b - a)
+          .forEach((y) => {
+            const row = linesMap[y]
+              .sort((a, b) => a.x - b.x)
+              .map((c) => c.str)
+              .join(" ")
+              .replace(/\s+/g, " ")
+              .trim();
+            if (row) lines.push(row);
+          });
+      }
+      return lines;
+    }
+
+    pdfInInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const lines = await extractLinesFromPDF(file);
+      let sumIn = 0;
+      const valRegex = /R\$\s*(\d{1,3}(?:\.\d{3})*,\d{2})/;
+
+      lines.forEach((line) => {
+        if (/TOTAL/i.test(line)) return;
+        const m = line.match(valRegex);
+        if (m) sumIn += parseFloat(m[1].replace(/\./g, "").replace(",", "."));
+      });
+
+      if (sumIn > 0) {
+        totalEntradas += sumIn;
+        renderFluxo();
+      }
+      pdfInInput.value = "";
+    });
+
+    pdfOutInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const lines = await extractLinesFromPDF(file);
+      const itemRegex = /^(.+?)\s*\|\s*(.+?)\s*\|\s*R\$\s*(\d{1,3}(?:\.\d{3})*,\d{2})$/;
+
+      lines.forEach((line, idx) => {
+        const m = line.match(itemRegex);
+        if (m) {
+          expenses.push({
+            id: `exp-${Date.now()}-${idx}`,
+            friendlyDate: m[1].trim(),
+            name: m[2].trim(),
+            amount: parseFloat(m[3].replace(/\./g, "").replace(",", ".")),
+            paid: false,
+          });
+        }
+      });
+
+      renderFluxo();
+      pdfOutInput.value = "";
+    });
+
+    document.getElementById("btn-demo").addEventListener("click", () => {
+      totalEntradas = 6450.00;
+      expenses = [
+        { id: "1", friendlyDate: "Vence Hoje", name: "Condomínio", amount: 580.00, paid: false },
+        { id: "2", friendlyDate: "Dia 10 (Quinta)", name: "Energia Energisa", amount: 245.90, paid: false },
+        { id: "3", friendlyDate: "Dia 12 (Sábado)", name: "Internet YO Telecom", amount: 119.90, paid: false },
+        { id: "4", friendlyDate: "Dia 15 (Terça)", name: "Cartão de Crédito", amount: 1420.50, paid: false },
+        { id: "5", friendlyDate: "Dia 20 (Domingo)", name: "Supermercado", amount: 850.00, paid: false },
+      ];
+      renderFluxo();
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      totalEntradas = 0;
+      expenses = [];
+      renderFluxo();
+    });
+
+    function togglePaid(id, paidState) {
+      expenses = expenses.map((item) => (item.id === id ? { ...item, paid: paidState } : item));
+      renderFluxo();
+    }
+
+    const paidBox = document.getElementById("paid-box");
+    paidBox.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      paidBox.classList.add("drag-over");
+    });
+    paidBox.addEventListener("dragleave", () => paidBox.classList.remove("drag-over"));
+    paidBox.addEventListener("drop", (e) => {
+      e.preventDefault();
+      paidBox.classList.remove("drag-over");
+      if (draggedExpenseId) {
+        togglePaid(draggedExpenseId, true);
+        draggedExpenseId = null;
+      }
+    });
+
+    function renderFluxo() {
+      const pending = expenses.filter((e) => !e.paid);
+      const paid = expenses.filter((e) => e.paid);
+
+      const totalPago = paid.reduce((acc, item) => acc + item.amount, 0);
+      const saldoLivre = totalEntradas - totalPago;
+
+      const saldoEl = document.getElementById("saldo-livre");
+      saldoEl.innerHTML = formatMoneyHTML(saldoLivre);
+      saldoEl.classList.toggle("negative", saldoLivre < 0);
+
+      document.getElementById("total-entradas").textContent = formatBRL(totalEntradas);
+      document.getElementById("total-pago").textContent = formatBRL(totalPago);
+
+      const pct = totalEntradas > 0 ? Math.max(0, Math.min(100, (saldoLivre / totalEntradas) * 100)) : 0;
+      document.getElementById("saldo-bar").style.width = `${pct}%`;
+
+      document.getElementById("pending-count").textContent = pending.length;
+      document.getElementById("paid-count").textContent = `${paid.length} pagas`;
+
+      const pendingList = document.getElementById("pending-list");
+      if (pending.length === 0) {
+        pendingList.innerHTML = `<div class="empty-msg">Nenhuma conta pendente por aqui.</div>`;
+      } else {
+        pendingList.innerHTML = "";
+        pending.forEach((item) => {
+          const el = document.createElement("div");
+          el.className = "expense-btn";
+          el.draggable = true;
+          el.addEventListener("dragstart", () => (draggedExpenseId = item.id));
+          el.innerHTML = `
+            <div class="exp-info">
+              <span class="exp-name">${item.name}</span>
+              <span class="exp-date-badge">${item.friendlyDate}</span>
+            </div>
+            <div class="exp-right">
+              <span class="exp-amount">${formatBRL(item.amount)}</span>
+              <button type="button" class="btn-pay-tap">✓ Pagar</button>
+            </div>
+          `;
+          el.querySelector(".btn-pay-tap").addEventListener("click", () => togglePaid(item.id, true));
+          pendingList.appendChild(el);
+        });
+      }
+
+      const paidList = document.getElementById("paid-list");
+      if (paid.length === 0) {
+        paidList.innerHTML = `<div class="empty-msg">Arraste uma conta para cá ou toque em <strong>✓ Pagar</strong>.</div>`;
+      } else {
+        paidList.innerHTML = "";
+        paid.forEach((item) => {
+          const chip = document.createElement("div");
+          chip.className = "paid-chip";
+          chip.innerHTML = `
+            <div>
+              <div class="paid-chip-title">${item.name}</div>
+              <div style="font-size:0.75rem; color:var(--paid-accent); font-weight:700;">${formatBRL(item.amount)}</div>
+            </div>
+            <button type="button" class="btn-undo">↩ Desfazer</button>
+          `;
+          chip.querySelector(".btn-undo").addEventListener("click", () => togglePaid(item.id, false));
+          paidList.appendChild(chip);
+        });
+      }
+    }
+
+    // ================= ABA 2: COFRINHO (META EDITÁVEL + VALOR DIGITÁVEL) =================
+    let piggySaved = 0;
+    let piggyGoal = 1500;
+    let piggyLogs = [];
+
+    document.getElementById("btn-toggle-goal").addEventListener("click", () => {
+      const editor = document.getElementById("goal-editor");
+      editor.classList.toggle("open");
+      document.getElementById("goal-input").value = piggyGoal;
+    });
+
+    document.getElementById("btn-save-goal").addEventListener("click", () => {
+      const newGoal = parseFloat(document.getElementById("goal-input").value);
+      if (newGoal > 0) {
+        piggyGoal = newGoal;
+        document.getElementById("goal-editor").classList.remove("open");
+        renderPiggy();
+      }
+    });
+
+    function addPiggyDeposit(val, originLabel) {
+      if (!val || val <= 0) return;
+      piggySaved += val;
+      piggyLogs.unshift({ label: originLabel, amount: val });
+      renderPiggy();
+    }
+
+    document.querySelectorAll(".btn-quick-save").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        addPiggyDeposit(Number(btn.dataset.add), "Depósito rápido • Hoje");
+      });
+    });
+
+    document.getElementById("btn-add-custom-piggy").addEventListener("click", () => {
+      const input = document.getElementById("custom-piggy-input");
+      const val = parseFloat(input.value);
+      if (val > 0) {
+        addPiggyDeposit(val, "Depósito personalizado • Hoje");
+        input.value = "";
+      }
+    });
+
+    function renderPiggy() {
+      document.getElementById("piggy-total").innerHTML = formatMoneyHTML(piggySaved);
+      document.getElementById("piggy-goal-label").textContent = `Meta: ${formatBRL(piggyGoal)}`;
+      const pct = piggyGoal > 0 ? Math.min(100, Math.round((piggySaved / piggyGoal) * 100)) : 0;
+      document.getElementById("piggy-bar").style.width = `${pct}%`;
+      document.getElementById("piggy-percent").textContent = `${pct}% da meta`;
+
+      const histEl = document.getElementById("piggy-history");
+      if (piggyLogs.length === 0) {
+        histEl.innerHTML = `<div class="empty-msg">Use os botões ou digite um valor acima para guardar hoje.</div>`;
+        return;
+      }
+      histEl.innerHTML = piggyLogs
+        .map(
+          (log) => `
+          <div class="paid-chip" style="border-color: var(--piggy-border);">
+            <span style="font-weight:700; font-size:0.86rem;">${log.label}</span>
+            <span style="font-weight:800; color:var(--piggy-accent);">+ ${formatBRL(log.amount)}</span>
+          </div>`
+        )
+        .join("");
+    }
+
+    // ================= ABA 3: SUPRIMENTOS, GASOLINA, ÓLEO E LISTA DE COMPRAS =================
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    let supplies = [
+      { id: "sup-1", name: "Café", totalDays: 14, createdAt: Date.now() - 9 * DAY_MS },
+      { id: "sup-2", name: "Detergente", totalDays: 20, createdAt: Date.now() - 5 * DAY_MS },
+      { id: "sup-3", name: "Pão / Lanche", totalDays: 6, createdAt: Date.now() - 2 * DAY_MS },
+    ];
+    let manualShoppingItems = [{ id: "shop-m1", name: "Água mineral", isAuto: false }];
+    let dismissedAutoIds = new Set();
+
+    function getRemainingDays(item) {
+      const elapsed = Math.floor((Date.now() - item.createdAt) / DAY_MS);
+      return Math.max(0, item.totalDays - elapsed);
+    }
+
+    document.getElementById("supply-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nameEl = document.getElementById("supply-name-input");
+      const daysEl = document.getElementById("supply-days-input");
+      const name = nameEl.value.trim();
+      const days = parseInt(daysEl.value, 10);
+      if (!name || !days || days < 1) return;
+
+      supplies.unshift({
+        id: `sup-${Date.now()}`,
+        name,
+        totalDays: days,
+        createdAt: Date.now(),
+      });
+      nameEl.value = "";
+      daysEl.value = "";
+      renderSuppliesAndShopping();
+    });
+
+    document.getElementById("shopping-add-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("shopping-new-input");
+      const text = input.value.trim();
+      if (!text) return;
+      manualShoppingItems.unshift({
+        id: `shop-${Date.now()}`,
+        name: text,
+        isAuto: false,
+      });
+      input.value = "";
+      renderSuppliesAndShopping();
+    });
+
+    function removeShoppingChip(id, isAuto) {
+      if (isAuto) {
+        // Ao remover da lista de compras um item automático, reinicia o ciclo dele como comprado
+        supplies = supplies.map((s) =>
+          s.id === id ? { ...s, createdAt: Date.now() } : s
+        );
+      } else {
+        manualShoppingItems = manualShoppingItems.filter((item) => item.id !== id);
+      }
+      renderSuppliesAndShopping();
+    }
+
+    function renderSuppliesAndShopping() {
+      const listEl = document.getElementById("supplies-list");
+      if (supplies.length === 0) {
+        listEl.innerHTML = `<div class="empty-msg">Cadastre um produto acima.</div>`;
+      } else {
+        listEl.innerHTML = supplies
+          .map((item) => {
+            const left = getRemainingDays(item);
+            const pct = Math.min(100, Math.round((left / item.totalDays) * 100));
+            let badgeClass = "badge-ok";
+            let barColor = "#10b981";
+            let label = `${left} dias`;
+
+            if (left === 0) {
+              badgeClass = "badge-urgent";
+              barColor = "#ef4444";
+              label = "Acabou!";
+            } else if (left <= 7) {
+              badgeClass = "badge-warn";
+              barColor = "#f59e0b";
+              label = left === 1 ? "1 dia" : `${left} dias`;
+            }
+
+            return `
+              <div class="supply-item">
+                <div class="supply-top">
+                  <span class="supply-name">${item.name}</span>
+                  <span class="supply-badge ${badgeClass}">${label}</span>
+                </div>
+                <div class="supply-bar-bg">
+                  <div class="supply-bar-fill" style="width:${pct}%; background:${barColor};"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      // Gera botões da Lista de Compras (itens manuais + suprimentos com <= 7 dias)
+      const autoShopping = supplies
+        .filter((s) => getRemainingDays(s) <= 7)
+        .map((s) => ({
+          id: s.id,
+          name: `${s.name} (${getRemainingDays(s) === 0 ? "repor" : getRemainingDays(s) + "d"})`,
+          isAuto: true,
+        }));
+
+      const allChips = [...manualShoppingItems, ...autoShopping];
+      const chipsWrap = document.getElementById("shopping-buttons-list");
+
+      if (allChips.length === 0) {
+        chipsWrap.innerHTML = `<div class="empty-msg" style="width:100%;">Lista de compras vazia no momento.</div>`;
+        return;
+      }
+
+      chipsWrap.innerHTML = "";
+      allChips.forEach((chip) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `shop-chip-btn ${chip.isAuto ? "auto-item" : ""}`;
+        btn.innerHTML = `
+          <span>${chip.name}</span>
+          <span class="chip-del" title="Remover / Comprado">✕</span>
+        `;
+        btn.addEventListener("click", () => removeShoppingChip(chip.id, chip.isAuto));
+        chipsWrap.appendChild(btn);
+      });
+    }
+
+    // Gasolina
+    document.getElementById("fuel-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const liters = parseFloat(document.getElementById("fuel-liters").value);
+      const kmDriven = parseFloat(document.getElementById("fuel-km-driven").value);
+      const cost = parseFloat(document.getElementById("fuel-cost").value) || 0;
+      if (!liters || !kmDriven || liters <= 0) return;
+
+      const avg = (kmDriven / liters).toFixed(1).replace(".", ",");
+      document.getElementById("fuel-avg-display").textContent = `${avg} km/L`;
+      document.getElementById("fuel-last-display").textContent =
+        cost > 0 ? `Último: ${formatBRL(cost)} (${liters} L)` : `Último: ${liters} L • ${kmDriven} km`;
+
+      e.target.reset();
+    });
+
+    // Controle Troca de Óleo (Subtração + Previsão por tempo)
+    const oilTargetInput = document.getElementById("oil-target-km");
+    const oilCurrentInput = document.getElementById("oil-current-km");
+    const monthlyKmAvg = 800; // Base estimada de km/mês (ajustável futuramente pelo histórico)
+
+    function updateOilForecast() {
+      const targetKm = parseFloat(oilTargetInput.value) || 0;
+      const currentKm = parseFloat(oilCurrentInput.value) || 0;
+      const diff = targetKm - currentKm;
+
+      const remEl = document.getElementById("oil-remaining-km");
+      const forecastEl = document.getElementById("oil-forecast-label");
+
+      if (diff <= 0) {
+        remEl.textContent = `Passou ${Math.abs(diff).toLocaleString("pt-BR")} km!`;
+        remEl.style.color = "#b91c1c";
+        forecastEl.textContent = "Troca necessária agora";
+        forecastEl.style.background = "#fee2e2";
+        forecastEl.style.color = "#b91c1c";
+        return;
+      }
+
+      remEl.textContent = `Faltam ${diff.toLocaleString("pt-BR")} km`;
+      remEl.style.color = "var(--text)";
+
+      const monthsLeft = Math.max(1, Math.round(diff / monthlyKmAvg));
+      const futureDate = new Date();
+      futureDate.setMonth(futureDate.getMonth() + monthsLeft);
+      const futureLabel = futureDate.toLocaleDateString("pt-BR", {
+        month: "long",
+        year: "numeric",
+      });
+      const capFuture = futureLabel.charAt(0).toUpperCase() + futureLabel.slice(1);
+
+      forecastEl.style.background = "var(--brand-soft)";
+      forecastEl.style.color = "var(--brand)";
+      forecastEl.textContent = `Previsão: ${capFuture} (~${monthsLeft} ${monthsLeft === 1 ? "mês" : "meses"})`;
+    }
+
+    oilTargetInput.addEventListener("input", updateOilForecast);
+    oilCurrentInput.addEventListener("input", updateOilForecast);
+
+    // Inicializa renderizações
+    renderSuppliesAndShopping();
+    updateOilForecast();
+  </script>
+</body>
+</html>
