@@ -6,8 +6,9 @@
   <meta name="theme-color" content="#1e1b4b" />
   <title>Nosso Caixa — Controle, Cofrinho & Suprimentos</title>
 
-  <!-- PDF.js via CDN para leitura local dos PDFs -->
+  <!-- PDF.js & Supabase JS v2 via CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
     :root {
@@ -28,7 +29,6 @@
       --brand-soft: #eef2ff;
       --brand-border: #c7d2fe;
 
-      /* Paleta semântica suave (TDAH / Discalculia) */
       --in-bg: #f0fdfa;
       --in-border: #99f6e4;
       --in-accent: #0f766e;
@@ -172,9 +172,17 @@
       transform: scale(0.985);
     }
 
+    .login-feedback {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #b91c1c;
+      min-height: 18px;
+    }
+
     .shortcut-pill {
       display: inline-block;
-      margin-top: 12px;
+      margin-top: 8px;
       background: var(--surface-subtle);
       border: 1px solid var(--border);
       color: var(--text-secondary);
@@ -182,9 +190,10 @@
       font-weight: 700;
       padding: 6px 12px;
       border-radius: 999px;
+      cursor: pointer;
     }
 
-    /* ================= TOPBAR & NAVEGAÇÃO (3 ABAS) ================= */
+    /* ================= TOPBAR & NAVEGAÇÃO ================= */
     .topbar {
       display: flex;
       align-items: center;
@@ -194,12 +203,31 @@
       gap: 8px;
     }
 
-    .topbar-title {
-      font-size: 1.05rem;
-      font-weight: 800;
+    .topbar-left {
       display: flex;
       align-items: center;
       gap: 8px;
+    }
+
+    .topbar-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .sync-badge {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border: 1px solid rgba(110, 231, 183, 0.3);
+    }
+
+    .sync-badge.local-only {
+      background: rgba(251, 191, 36, 0.18);
+      color: #fde68a;
+      border-color: rgba(253, 230, 138, 0.3);
     }
 
     .month-switcher {
@@ -258,7 +286,6 @@
       box-shadow: var(--shadow-sm);
     }
 
-    /* Banner para reaproveitar mês anterior */
     .carryover-banner {
       display: none;
       background: rgba(153, 246, 228, 0.14);
@@ -873,7 +900,6 @@
       border-radius: 8px;
     }
 
-    /* Lista de Compras: Botão inteiro clicável para excluir */
     .shopping-chips-wrap {
       display: flex;
       flex-wrap: wrap;
@@ -943,7 +969,7 @@
 </head>
 <body>
 
-  <!-- ================= TELA 1: LOGIN + ATALHO nos.adm ================= -->
+  <!-- ================= TELA 1: LOGIN COM nos.adm ================= -->
   <main id="login-screen" class="screen active">
     <div class="hero-card">
       <span class="hero-badge">Acesso Privado • Casal</span>
@@ -956,26 +982,33 @@
           type="text"
           id="shortcut-input"
           class="input-field"
-          placeholder="Atalho rápido (ex: nos.adm) ou e-mail"
+          value="nos.adm"
+          placeholder="nos.adm"
           autocomplete="username"
         />
         <input
           type="password"
           id="password-input"
           class="input-field"
-          placeholder="Senha (opcional no modo teste)"
+          placeholder="Digite sua senha"
           autocomplete="current-password"
         />
-        <button type="submit" class="btn-primary">Entrar no App</button>
+        <button type="submit" class="btn-primary" id="btn-login-submit">Entrar no App</button>
       </form>
-      <div class="shortcut-pill">Atalho rápido: digite <strong>nos.adm</strong> e entre</div>
+      <div id="login-feedback" class="login-feedback"></div>
+      <button type="button" class="shortcut-pill" id="btn-apply-shortcut">
+        Usar acesso: <strong>nos.adm</strong>
+      </button>
     </div>
   </main>
 
   <!-- ================= TELA 2: APP PRINCIPAL ================= -->
   <main id="app-screen" class="screen">
     <div class="topbar">
-      <div class="topbar-title">💰 Nosso Caixa</div>
+      <div class="topbar-left">
+        <div class="topbar-title">💰 Nosso Caixa</div>
+        <span id="sync-status-badge" class="sync-badge local-only">Local</span>
+      </div>
       <div class="month-switcher">
         <button type="button" class="month-arrow" id="prev-month" aria-label="Mês anterior">‹</button>
         <span class="month-pill" id="current-month-label"></span>
@@ -989,7 +1022,6 @@
       <button type="button" class="nav-tab" data-tab="suprimentos">🛒 Casa & Carro</button>
     </div>
 
-    <!-- Banner de reaproveitamento do mês anterior -->
     <div id="carryover-banner" class="carryover-banner">
       <span class="carryover-text" id="carryover-text">
         Este mês ainda está vazio. Deseja puxar a base do mês anterior?
@@ -1038,6 +1070,7 @@
       <div class="helper-bar">
         <button type="button" class="btn-ghost" id="btn-demo">Simular PDFs de exemplo</button>
         <button type="button" class="btn-ghost" id="btn-reset">Limpar mês</button>
+        <button type="button" class="btn-ghost" id="btn-logout">Sair</button>
       </div>
 
       <section class="section-card">
@@ -1108,7 +1141,6 @@
     <!-- ================= ABA 3: SUPRIMENTOS & CARRO ================= -->
     <div id="tab-suprimentos" style="display: none;">
       <div class="split-grid">
-        <!-- Coluna Esquerda: Suprimentos da Casa -->
         <section class="compact-card">
           <div class="section-head">
             <h2 class="section-title">📦 Suprimentos</h2>
@@ -1126,7 +1158,6 @@
           <div id="supplies-list"></div>
         </section>
 
-        <!-- Coluna Direita: Consumo & Gasolina -->
         <section class="compact-card fuel-card">
           <div class="section-head" style="border-bottom-color: var(--car-border);">
             <h2 class="section-title" style="color: var(--car-accent);">⛽ Gasolina</h2>
@@ -1146,7 +1177,6 @@
         </section>
       </div>
 
-      <!-- Controle Simples Troca de Óleo -->
       <section class="oil-card">
         <div class="section-head">
           <h2 class="section-title">🛢️ Controle Troca de Óleo</h2>
@@ -1173,7 +1203,6 @@
         </div>
       </section>
 
-      <!-- Lista de Compras Interativa (Botões clicáveis para excluir) -->
       <section class="section-card">
         <div class="section-head">
           <h2 class="section-title">🛍️ Lista de Compras</h2>
@@ -1196,6 +1225,23 @@
   </main>
 
   <script>
+    // ================= CONFIGURAÇÃO SUPABASE & ATALHO nos.adm =================
+    const SUPABASE_URL = "https://vwykuwxtykmvdbpvtzsl.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_BE8KOIaK5JhG5-iP3GuVtw_o8wPgUt0";
+    const SHORTCUT_MAP = {
+      "nos.adm": "nos.adm@email.com",
+      "nos.adm@email.com": "nos.adm@email.com",
+    };
+
+    const isSupabaseConfigured =
+      SUPABASE_URL.startsWith("https://") &&
+      SUPABASE_ANON_KEY.length > 20 &&
+      Boolean(window.supabase);
+
+    const sbClient = isSupabaseConfigured
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc =
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -1204,9 +1250,22 @@
     const DAY_MS = 24 * 60 * 60 * 1000;
     const LOCAL_STORAGE_KEY = "nosso_caixa_v1_store";
 
-    // ================= CAMADA DE ARMAZENAMENTO (LOCAL AGORA / NUVEM DEPOIS) =================
+    let selectedDate = new Date();
+    let monthlyStore = {};
+    let currentUser = null;
+    let draggedExpenseId = null;
+    let lastRemovedShopping = null;
+    let cloudSyncTimer = null;
+
+    function updateSyncBadge(statusText, isCloud) {
+      const badge = document.getElementById("sync-status-badge");
+      badge.textContent = statusText;
+      badge.classList.toggle("local-only", !isCloud);
+    }
+
+    // ================= ADAPTER HÍBRIDO (LOCAL + SUPABASE) =================
     const storageAdapter = {
-      loadAll() {
+      loadLocal() {
         try {
           const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
           return raw ? JSON.parse(raw) : {};
@@ -1214,25 +1273,172 @@
           return {};
         }
       },
-      saveAll(stateObj) {
+      saveLocal(stateObj) {
         try {
           localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(stateObj));
+        } catch (err) {}
+      },
+      async pullAllFromCloud() {
+        if (!sbClient || !currentUser) return null;
+        try {
+          const [budgetsRes, expensesRes, itemsRes] = await Promise.all([
+            sbClient.from("monthly_budgets").select("*"),
+            sbClient.from("expenses").select("*").order("created_at", { ascending: true }),
+            sbClient.from("supplies_and_shopping").select("*").order("created_at", { ascending: false }),
+          ]);
+
+          if (budgetsRes.error || expensesRes.error || itemsRes.error) {
+            return null;
+          }
+
+          const rebuilt = {};
+          (budgetsRes.data || []).forEach((row) => {
+            rebuilt[row.month_key] = {
+              totalEntradas: Number(row.total_entradas) || 0,
+              expenses: [],
+              piggySaved: Number(row.piggy_saved) || 0,
+              piggyGoal: Number(row.piggy_goal) || 1500,
+              piggyLogs: Array.isArray(row.piggy_logs) ? row.piggy_logs : [],
+              supplies: [],
+              manualShoppingItems: [],
+              fuelAvg: row.fuel_avg || "11,5 km/L",
+              fuelLast: row.fuel_last || "Último: R$ 150,00 (30 L)",
+              oilTargetKm: Number(row.oil_target_km) || 145000,
+              oilCurrentKm: Number(row.oil_current_km) || 142600,
+              hasUserData: Boolean(row.has_user_data),
+            };
+          });
+
+          (expensesRes.data || []).forEach((exp) => {
+            if (!rebuilt[exp.month_key]) {
+              rebuilt[exp.month_key] = createDefaultMonthData();
+            }
+            rebuilt[exp.month_key].expenses.push({
+              id: exp.id,
+              friendlyDate: exp.friendly_date,
+              name: exp.name,
+              amount: Number(exp.amount) || 0,
+              paid: Boolean(exp.paid),
+            });
+          });
+
+          (itemsRes.data || []).forEach((it) => {
+            if (!rebuilt[it.month_key]) {
+              rebuilt[it.month_key] = createDefaultMonthData();
+            }
+            if (it.kind === "supply") {
+              rebuilt[it.month_key].supplies.push({
+                id: it.id,
+                name: it.name,
+                totalDays: Number(it.total_days) || 15,
+                createdAt: Number(it.created_at_ms) || Date.now(),
+              });
+            } else {
+              rebuilt[it.month_key].manualShoppingItems.push({
+                id: it.id,
+                name: it.name,
+                isAuto: false,
+              });
+            }
+          });
+
+          return rebuilt;
         } catch (err) {
-          // Ignora erro de quota caso o navegador bloqueie
+          return null;
+        }
+      },
+      async pushMonthToCloud(monthKey, monthData) {
+        if (!sbClient || !currentUser) return;
+        updateSyncBadge("Salvando...", true);
+        try {
+          await sbClient.from("monthly_budgets").upsert(
+            {
+              owner_id: currentUser.id,
+              month_key: monthKey,
+              total_entradas: monthData.totalEntradas,
+              piggy_saved: monthData.piggySaved,
+              piggy_goal: monthData.piggyGoal,
+              piggy_logs: monthData.piggyLogs,
+              fuel_avg: monthData.fuelAvg,
+              fuel_last: monthData.fuelLast,
+              oil_target_km: monthData.oilTargetKm,
+              oil_current_km: monthData.oilCurrentKm,
+              has_user_data: monthData.hasUserData,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "owner_id,month_key" }
+          );
+
+          await sbClient
+            .from("expenses")
+            .delete()
+            .eq("owner_id", currentUser.id)
+            .eq("month_key", monthKey);
+
+          if (monthData.expenses.length > 0) {
+            await sbClient.from("expenses").insert(
+              monthData.expenses.map((e) => ({
+                owner_id: currentUser.id,
+                month_key: monthKey,
+                friendly_date: e.friendlyDate,
+                name: e.name,
+                amount: e.amount,
+                paid: e.paid,
+              }))
+            );
+          }
+
+          await sbClient
+            .from("supplies_and_shopping")
+            .delete()
+            .eq("owner_id", currentUser.id)
+            .eq("month_key", monthKey);
+
+          const combinedRows = [
+            ...monthData.supplies.map((s) => ({
+              owner_id: currentUser.id,
+              month_key: monthKey,
+              kind: "supply",
+              name: s.name,
+              total_days: s.totalDays,
+              created_at_ms: s.createdAt,
+            })),
+            ...monthData.manualShoppingItems.map((m) => ({
+              owner_id: currentUser.id,
+              month_key: monthKey,
+              kind: "shopping",
+              name: m.name,
+              total_days: null,
+              created_at_ms: Date.now(),
+            })),
+          ];
+
+          if (combinedRows.length > 0) {
+            await sbClient.from("supplies_and_shopping").insert(combinedRows);
+          }
+
+          updateSyncBadge("Nuvem OK", true);
+        } catch (err) {
+          updateSyncBadge("Offline (Local)", false);
         }
       },
     };
 
-    // ================= ESTRUTURA POR MÊS (YYYY-MM) =================
-    let selectedDate = new Date();
-    let monthlyStore = storageAdapter.loadAll();
-    let draggedExpenseId = null;
-    let lastRemovedShopping = null;
+    monthlyStore = storageAdapter.loadLocal();
 
     function persistState() {
-      storageAdapter.saveAll(monthlyStore);
+      storageAdapter.saveLocal(monthlyStore);
+      if (sbClient && currentUser) {
+        const key = getMonthKey(selectedDate);
+        const snapshot = JSON.parse(JSON.stringify(getCurrentMonthData()));
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = setTimeout(() => {
+          storageAdapter.pushMonthToCloud(key, snapshot);
+        }, 650);
+      }
     }
 
+    // ================= ESTRUTURA POR MÊS (YYYY-MM) =================
     function getMonthKey(dateObj) {
       const y = dateObj.getFullYear();
       const m = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -1385,26 +1591,102 @@
       return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
 
-    // ================= ACESSO RÁPIDO (nos.adm) & NAVEGAÇÃO =================
+    // ================= LOGIN COM nos.adm =================
     function enterMainApp() {
       document.getElementById("login-screen").classList.remove("active");
       document.getElementById("app-screen").classList.add("active");
+      updateMonthDisplay();
     }
 
-    document.getElementById("login-form").addEventListener("submit", (e) => {
+    function applyShortcutToField() {
+      const input = document.getElementById("shortcut-input");
+      input.value = "nos.adm";
+      document.getElementById("password-input").focus();
+    }
+
+    document.getElementById("btn-apply-shortcut").addEventListener("click", applyShortcutToField);
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const feedbackEl = document.getElementById("login-feedback");
+      const submitBtn = document.getElementById("btn-login-submit");
+      feedbackEl.textContent = "";
+
+      const rawUser = document.getElementById("shortcut-input").value.trim().toLowerCase();
+      const password = document.getElementById("password-input").value;
+      const resolvedEmail = SHORTCUT_MAP[rawUser] || (rawUser === "nos.adm" ? "nos.adm@email.com" : rawUser);
+
+      if (!resolvedEmail || !password) {
+        feedbackEl.textContent = "Digite nos.adm e a sua senha.";
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Entrando...";
+
+      const { data, error } = await sbClient.auth.signInWithPassword({
+        email: resolvedEmail,
+        password,
+      });
+
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Entrar no App";
+
+      if (error) {
+        feedbackEl.textContent = "Senha inválida ou usuário ainda não criado no Supabase (mín. 6 caracteres).";
+        return;
+      }
+
+      currentUser = data.user;
+      updateSyncBadge("Sincronizando...", true);
+      const cloudData = await storageAdapter.pullAllFromCloud();
+      if (cloudData && Object.keys(cloudData).length > 0) {
+        monthlyStore = { ...monthlyStore, ...cloudData };
+        storageAdapter.saveLocal(monthlyStore);
+      }
+      updateSyncBadge("Nuvem OK", true);
       enterMainApp();
     });
 
-    // Suporte direto via #nos.adm ou ?acesso=nos.adm
-    const params = new URLSearchParams(window.location.search);
-    const hashShortcut = window.location.hash.replace("#", "").trim().toLowerCase();
-    const queryShortcut = (params.get("acesso") || "").trim().toLowerCase();
-    if (hashShortcut === "nos.adm" || queryShortcut === "nos.adm") {
+    document.getElementById("btn-logout").addEventListener("click", async () => {
+      if (sbClient) {
+        await sbClient.auth.signOut();
+      }
+      currentUser = null;
+      document.getElementById("app-screen").classList.remove("active");
+      document.getElementById("login-screen").classList.add("active");
       document.getElementById("shortcut-input").value = "nos.adm";
-      enterMainApp();
-    }
+    });
 
+    (async function bootSession() {
+      const params = new URLSearchParams(window.location.search);
+      const hashShortcut = window.location.hash.replace("#", "").trim().toLowerCase();
+      const queryShortcut = (params.get("acesso") || "").trim().toLowerCase();
+
+      if (hashShortcut === "nos.adm" || queryShortcut === "nos.adm") {
+        document.getElementById("shortcut-input").value = "nos.adm";
+      }
+
+      if (isSupabaseConfigured) {
+        const { data } = await sbClient.auth.getSession();
+        if (data?.session?.user) {
+          currentUser = data.session.user;
+          updateSyncBadge("Sincronizando...", true);
+          const cloudData = await storageAdapter.pullAllFromCloud();
+          if (cloudData && Object.keys(cloudData).length > 0) {
+            monthlyStore = { ...monthlyStore, ...cloudData };
+            storageAdapter.saveLocal(monthlyStore);
+          }
+          updateSyncBadge("Nuvem OK", true);
+          enterMainApp();
+          return;
+        }
+      }
+
+      updateMonthDisplay();
+    })();
+
+    // ================= NAVEGAÇÃO ENTRE ABAS =================
     document.querySelectorAll(".nav-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
         document.querySelectorAll(".nav-tab").forEach((t) => t.classList.remove("active"));
