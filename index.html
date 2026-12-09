@@ -80,7 +80,7 @@
       width: 100%;
       max-width: 620px;
       margin: 0 auto;
-      padding: 16px 14px 40px;
+      padding: 16px 14px 48px;
       flex: 1;
     }
 
@@ -129,7 +129,7 @@
       font-size: 0.95rem;
       line-height: 1.5;
       color: var(--text-secondary);
-      max-width: 330px;
+      max-width: 340px;
     }
 
     .login-form {
@@ -172,10 +172,16 @@
       transform: scale(0.985);
     }
 
-    .auth-note {
+    .shortcut-pill {
+      display: inline-block;
       margin-top: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
       font-size: 0.78rem;
-      color: var(--muted);
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
     }
 
     /* ================= TOPBAR & NAVEGAÇÃO (3 ABAS) ================= */
@@ -909,6 +915,24 @@
       border-radius: 6px;
     }
 
+    .undo-bar {
+      display: none;
+      margin-top: 10px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .undo-bar.visible {
+      display: flex;
+    }
+
     .empty-msg {
       text-align: center;
       padding: 14px;
@@ -919,7 +943,7 @@
 </head>
 <body>
 
-  <!-- ================= TELA 1: LOGIN ================= -->
+  <!-- ================= TELA 1: LOGIN + ATALHO nos.adm ================= -->
   <main id="login-screen" class="screen active">
     <div class="hero-card">
       <span class="hero-badge">Acesso Privado • Casal</span>
@@ -928,13 +952,23 @@
         Entradas, contas a pagar, cofrinho mensal e suprimentos em um só lugar, sem bagunça.
       </p>
       <form id="login-form" class="login-form">
-        <input type="email" class="input-field" placeholder="Seu e-mail (opcional no teste)" />
-        <input type="password" class="input-field" placeholder="Sua senha (opcional no teste)" />
+        <input
+          type="text"
+          id="shortcut-input"
+          class="input-field"
+          placeholder="Atalho rápido (ex: nos.adm) ou e-mail"
+          autocomplete="username"
+        />
+        <input
+          type="password"
+          id="password-input"
+          class="input-field"
+          placeholder="Senha (opcional no modo teste)"
+          autocomplete="current-password"
+        />
         <button type="submit" class="btn-primary">Entrar no App</button>
       </form>
-      <p class="auth-note">
-        🔒 Modo esqueleto: clique direto em "Entrar no App" para testar.
-      </p>
+      <div class="shortcut-pill">Atalho rápido: digite <strong>nos.adm</strong> e entre</div>
     </div>
   </main>
 
@@ -1152,6 +1186,11 @@
         </form>
 
         <div id="shopping-buttons-list" class="shopping-chips-wrap"></div>
+
+        <div id="shopping-undo-bar" class="undo-bar">
+          <span id="shopping-undo-text">Item removido</span>
+          <button type="button" class="btn-undo" id="btn-undo-shopping">↩ Desfazer</button>
+        </div>
       </section>
     </div>
   </main>
@@ -1163,11 +1202,36 @@
     }
 
     const DAY_MS = 24 * 60 * 60 * 1000;
+    const LOCAL_STORAGE_KEY = "nosso_caixa_v1_store";
+
+    // ================= CAMADA DE ARMAZENAMENTO (LOCAL AGORA / NUVEM DEPOIS) =================
+    const storageAdapter = {
+      loadAll() {
+        try {
+          const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch (err) {
+          return {};
+        }
+      },
+      saveAll(stateObj) {
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(stateObj));
+        } catch (err) {
+          // Ignora erro de quota caso o navegador bloqueie
+        }
+      },
+    };
 
     // ================= ESTRUTURA POR MÊS (YYYY-MM) =================
     let selectedDate = new Date();
-    let monthlyStore = {};
+    let monthlyStore = storageAdapter.loadAll();
     let draggedExpenseId = null;
+    let lastRemovedShopping = null;
+
+    function persistState() {
+      storageAdapter.saveAll(monthlyStore);
+    }
 
     function getMonthKey(dateObj) {
       const y = dateObj.getFullYear();
@@ -1255,7 +1319,7 @@
         expenses: prevData.expenses.map((e, idx) => ({
           ...e,
           id: `${currentKey}-exp-${idx}`,
-          paid: false, // Reaproveita a conta, mas inicia pendente para o novo mês
+          paid: false,
         })),
         piggySaved: 0,
         piggyGoal: prevData.piggyGoal,
@@ -1273,6 +1337,7 @@
         hasUserData: true,
       };
 
+      persistState();
       syncInputsFromMonth();
       renderAll();
     });
@@ -1320,12 +1385,25 @@
       return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
 
-    // ================= NAVEGAÇÃO =================
-    document.getElementById("login-form").addEventListener("submit", (e) => {
-      e.preventDefault();
+    // ================= ACESSO RÁPIDO (nos.adm) & NAVEGAÇÃO =================
+    function enterMainApp() {
       document.getElementById("login-screen").classList.remove("active");
       document.getElementById("app-screen").classList.add("active");
+    }
+
+    document.getElementById("login-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      enterMainApp();
     });
+
+    // Suporte direto via #nos.adm ou ?acesso=nos.adm
+    const params = new URLSearchParams(window.location.search);
+    const hashShortcut = window.location.hash.replace("#", "").trim().toLowerCase();
+    const queryShortcut = (params.get("acesso") || "").trim().toLowerCase();
+    if (hashShortcut === "nos.adm" || queryShortcut === "nos.adm") {
+      document.getElementById("shortcut-input").value = "nos.adm";
+      enterMainApp();
+    }
 
     document.querySelectorAll(".nav-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
@@ -1391,6 +1469,7 @@
       if (sumIn > 0) {
         data.totalEntradas += sumIn;
         data.hasUserData = true;
+        persistState();
         renderAll();
       }
       pdfInInput.value = "";
@@ -1417,6 +1496,7 @@
         }
       });
 
+      persistState();
       renderAll();
       pdfOutInput.value = "";
     });
@@ -1432,18 +1512,22 @@
         { id: "5", friendlyDate: "Dia 20 (Domingo)", name: "Supermercado", amount: 850.00, paid: false },
       ];
       data.hasUserData = true;
+      persistState();
       renderAll();
     });
 
     document.getElementById("btn-reset").addEventListener("click", () => {
       const key = getMonthKey(selectedDate);
       monthlyStore[key] = createDefaultMonthData();
+      persistState();
+      syncInputsFromMonth();
       renderAll();
     });
 
     function togglePaid(id, paidState) {
       const data = getCurrentMonthData();
       data.expenses = data.expenses.map((item) => (item.id === id ? { ...item, paid: paidState } : item));
+      persistState();
       renderFluxo();
     }
 
@@ -1543,6 +1627,7 @@
       if (newGoal > 0) {
         data.piggyGoal = newGoal;
         data.hasUserData = true;
+        persistState();
         document.getElementById("goal-editor").classList.remove("open");
         renderPiggy();
         updateCarryoverBanner();
@@ -1555,6 +1640,7 @@
       data.piggySaved += val;
       data.piggyLogs.unshift({ label: originLabel, amount: val });
       data.hasUserData = true;
+      persistState();
       renderPiggy();
       updateCarryoverBanner();
     }
@@ -1621,6 +1707,7 @@
       });
       nameEl.value = "";
       daysEl.value = "";
+      persistState();
       renderSuppliesAndShopping();
     });
 
@@ -1636,21 +1723,74 @@
         isAuto: false,
       });
       input.value = "";
+      persistState();
       renderSuppliesAndShopping();
     });
 
-    // Clique no próprio botão exclui/conclui o item sem digitação
-    function removeShoppingChip(id, isAuto) {
+    function removeShoppingChip(chipInfo) {
       const data = getCurrentMonthData();
-      if (isAuto) {
+      if (chipInfo.isAuto) {
+        const targetSupply = data.supplies.find((s) => s.id === chipInfo.id);
+        if (targetSupply) {
+          lastRemovedShopping = {
+            type: "auto",
+            supplyId: targetSupply.id,
+            name: targetSupply.name,
+            prevCreatedAt: targetSupply.createdAt,
+          };
+          targetSupply.createdAt = Date.now();
+        }
+      } else {
+        const idx = data.manualShoppingItems.findIndex((item) => item.id === chipInfo.id);
+        if (idx !== -1) {
+          const [removed] = data.manualShoppingItems.splice(idx, 1);
+          lastRemovedShopping = {
+            type: "manual",
+            item: removed,
+            index: idx,
+          };
+        }
+      }
+
+      persistState();
+      renderSuppliesAndShopping();
+      showShoppingUndoBar();
+    }
+
+    function showShoppingUndoBar() {
+      const bar = document.getElementById("shopping-undo-bar");
+      const textEl = document.getElementById("shopping-undo-text");
+      if (!lastRemovedShopping) {
+        bar.classList.remove("visible");
+        return;
+      }
+      const label =
+        lastRemovedShopping.type === "auto"
+          ? lastRemovedShopping.name
+          : lastRemovedShopping.item.name;
+      textEl.textContent = `"${label}" tirado da lista`;
+      bar.classList.add("visible");
+    }
+
+    document.getElementById("btn-undo-shopping").addEventListener("click", () => {
+      if (!lastRemovedShopping) return;
+      const data = getCurrentMonthData();
+
+      if (lastRemovedShopping.type === "auto") {
         data.supplies = data.supplies.map((s) =>
-          s.id === id ? { ...s, createdAt: Date.now() } : s
+          s.id === lastRemovedShopping.supplyId
+            ? { ...s, createdAt: lastRemovedShopping.prevCreatedAt }
+            : s
         );
       } else {
-        data.manualShoppingItems = data.manualShoppingItems.filter((item) => item.id !== id);
+        data.manualShoppingItems.splice(lastRemovedShopping.index, 0, lastRemovedShopping.item);
       }
+
+      lastRemovedShopping = null;
+      document.getElementById("shopping-undo-bar").classList.remove("visible");
+      persistState();
       renderSuppliesAndShopping();
-    }
+    });
 
     function renderSuppliesAndShopping() {
       const data = getCurrentMonthData();
@@ -1718,7 +1858,7 @@
           <span>${chip.name}</span>
           <span class="chip-tag-done">Toque p/ tirar</span>
         `;
-        btn.addEventListener("click", () => removeShoppingChip(chip.id, chip.isAuto));
+        btn.addEventListener("click", () => removeShoppingChip(chip));
         chipsWrap.appendChild(btn);
       });
     }
@@ -1736,6 +1876,7 @@
 
       data.fuelAvg = avg;
       data.fuelLast = last;
+      persistState();
 
       document.getElementById("fuel-avg-display").textContent = avg;
       document.getElementById("fuel-last-display").textContent = last;
@@ -1745,7 +1886,23 @@
 
     const oilTargetInput = document.getElementById("oil-target-km");
     const oilCurrentInput = document.getElementById("oil-current-km");
-    const monthlyKmAvg = 800;
+
+    function getEstimatedMonthlyKm(currentKm) {
+      const entries = Object.keys(monthlyStore)
+        .sort()
+        .map((k) => Number(monthlyStore[k].oilCurrentKm))
+        .filter((val) => !Number.isNaN(val) && val > 0);
+
+      if (entries.length >= 2) {
+        const first = entries[0];
+        const diffTotal = currentKm - first;
+        const monthsSpan = Math.max(1, entries.length - 1);
+        if (diffTotal > 100) {
+          return Math.max(250, Math.round(diffTotal / monthsSpan));
+        }
+      }
+      return 800;
+    }
 
     function updateOilForecast() {
       const data = getCurrentMonthData();
@@ -1753,6 +1910,7 @@
       const currentKm = parseFloat(oilCurrentInput.value) || 0;
       data.oilTargetKm = targetKm;
       data.oilCurrentKm = currentKm;
+      persistState();
 
       const diff = targetKm - currentKm;
       const remEl = document.getElementById("oil-remaining-km");
@@ -1770,7 +1928,8 @@
       remEl.textContent = `Faltam ${diff.toLocaleString("pt-BR")} km`;
       remEl.style.color = "var(--text)";
 
-      const monthsLeft = Math.max(1, Math.round(diff / monthlyKmAvg));
+      const paceKmPerMonth = getEstimatedMonthlyKm(currentKm);
+      const monthsLeft = Math.max(1, Math.round(diff / paceKmPerMonth));
       const futureDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + monthsLeft, 1);
       const futureLabel = futureDate.toLocaleDateString("pt-BR", {
         month: "long",
