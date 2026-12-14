@@ -1032,7 +1032,7 @@
       </form>
       <div id="login-feedback" class="login-feedback"></div>
       <button type="button" class="shortcut-pill" id="btn-apply-shortcut" style="display: none;"></button>
-      
+
       <!-- Botão Nativo de Instalação PWA -->
       <button type="button" id="btn-install-pwa" class="btn-install-pwa">
         📲 Instalar Nosso Caixa
@@ -1263,10 +1263,11 @@
   </main>
 
   <script>
-    // ================= CONFIGURAÇÃO SUPABASE & ATALHO nos.adm =================
+    // ================= CONFIGURAÇÃO SUPABASE & ATALHO nos =================
     const SUPABASE_URL = "https://vwykuwxtykmvdbpvtzsl.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_BE8KOIaK5JhG5-iP3GuVtw_o8wPgUt0";
     const SHORTCUT_MAP = {
+      "nos": "nos.adm@email.com",
       "nos.adm": "nos.adm@email.com",
       "nos.adm@email.com": "nos.adm@email.com",
     };
@@ -1629,7 +1630,7 @@
       return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
 
-    // ================= LOGIN COM nos.adm =================
+    // ================= LOGIN COM nos =================
     function enterMainApp() {
       document.getElementById("login-screen").classList.remove("active");
       document.getElementById("app-screen").classList.add("active");
@@ -1638,11 +1639,14 @@
 
     function applyShortcutToField() {
       const input = document.getElementById("shortcut-input");
-      input.value = "nos.adm";
+      input.value = "nos";
       document.getElementById("password-input").focus();
     }
 
-    document.getElementById("btn-apply-shortcut").addEventListener("click", applyShortcutToField);
+    const btnShortcut = document.getElementById("btn-apply-shortcut");
+    if (btnShortcut) {
+      btnShortcut.addEventListener("click", applyShortcutToField);
+    }
 
     document.getElementById("login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1652,7 +1656,9 @@
 
       const rawUser = document.getElementById("shortcut-input").value.trim().toLowerCase();
       const password = document.getElementById("password-input").value;
-      const resolvedEmail = SHORTCUT_MAP[rawUser] || (rawUser === "nos.adm" ? "nos.adm@email.com" : rawUser);
+      const resolvedEmail =
+        SHORTCUT_MAP[rawUser] ||
+        (rawUser === "nos" || rawUser === "nos.adm" ? "nos.adm@email.com" : rawUser);
 
       if (!resolvedEmail || !password) {
         feedbackEl.textContent = "Digite seu usuário/e-mail e a sua senha.";
